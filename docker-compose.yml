@@ -1,0 +1,62 @@
+services:
+  mongodb:
+    image: mongo:6.0
+    container_name: mongodb
+    restart: unless-stopped
+    networks:
+      - graylognet
+    volumes:
+      - mongo_data:/data/db:z
+
+  opensearch:
+    image: opensearchproject/opensearch:2.15.0
+    container_name: opensearch
+    restart: unless-stopped
+    environment:
+      - discovery.type=single-node
+      - plugins.security.disabled=true
+      - OPENSEARCH_INITIAL_ADMIN_PASSWORD=ComplexPassword123!
+      - "OPENSEARCH_JAVA_OPTS=-Xms1g -Xmx1g"
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      nofile:
+        soft: 65536
+        hard: 65536
+    networks:
+      - graylognet
+    volumes:
+      - opensearch_data:/usr/share/opensearch/data:z
+
+  graylog:
+    image: graylog/graylog:6.1
+    container_name: graylog
+    restart: unless-stopped
+    depends_on:
+      - mongodb
+      - opensearch
+    environment:
+      - GRAYLOG_PASSWORD_SECRET=ebd76bad952b9aa452cf705f5a9c6a848c46ff286301b9379c947414a9f91f55
+      - GRAYLOG_ROOT_PASSWORD_SHA2=1fcf90c2d31fa61eab2b1a93c8ad0e22fbc03bcaa088754efa329201df 4ce222
+      - GRAYLOG_HTTP_BIND_ADDRESS= 0.0.0.0:9000
+      - GRAYLOG_HTTP_EXTERNAL_URI= http://192.168.80.134:9000/
+      - GRAYLOG_OPENSEARCH_HOSTS= http://opensearch:9200
+      - GRAYLOG_MONGODB_URI= mongodb://mongodb:27017/graylog
+    ports:
+      - "9000:9000/tcp"
+      - "12201:12201/udp"
+      - "1514:1514/udp"
+    networks:
+      - graylognet
+    volumes:
+      - graylog_data:/usr/share/graylog/data
+
+networks:
+  graylognet:
+    driver: bridge
+
+volumes:
+  mongo_data:
+  opensearch_data:
+  graylog_data:
